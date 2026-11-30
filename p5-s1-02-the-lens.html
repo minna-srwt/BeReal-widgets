@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Lens: Your Audience Is the Hero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Text:ital@0;1&family=Inter:ital,wght@0,400;0,600;0,700;0,800;1,400;1,700&display=swap" rel="stylesheet">
+<style>
+  :root { --black: #000000; --white: #FFFFFF; --gray: #E4E4E4; --soft: #F4F4F4; --blue-50: #ECFDF1; --blue-200: #B5F7C9; --blue: #07A657; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--white); }
+  body { font-family: 'Inter', sans-serif; color: var(--black); }
+  .serif { font-family: 'DM Serif Text', serif; font-weight: 400; }
+  /* Canvas is designed at 600px tall; its width stretches to fill the embed (set by the script) */
+  .canvas { position: absolute; top: 0; left: 0; width: 800px; height: 600px; transform-origin: top left; background: var(--white); overflow: hidden; }
+  .topbar { position: absolute; top: 0; left: 0; right: 0; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 28px; z-index: 6; }
+  .topleft, .topright { display: flex; align-items: center; gap: 12px; }
+  .dots { display: flex; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--white); border: 1.5px solid var(--black); transition: all .3s; }
+  .dot.done { background: var(--gray); }
+  .dot.now { background: var(--black); transform: scale(1.3); }
+  .restart { font-family: 'Inter', sans-serif; font-size: 16px; font-weight: 600; background: var(--white); border: 1.5px solid var(--black); color: var(--black); border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+  .restart:hover { background: var(--gray); }
+  .slide { position: absolute; inset: 0; padding: 70px 40px 30px; opacity: 0; pointer-events: none; transition: opacity .45s ease; overflow: hidden; }
+  .slide.active { opacity: 1; pointer-events: auto; }
+  .auto { opacity: 0; transform: translateY(10px); transition: opacity .5s ease, transform .5s ease; }
+  .slide.active .auto { opacity: 1; transform: none; }
+  .d1 { transition-delay: .4s !important; } .d2 { transition-delay: .9s !important; } .d3 { transition-delay: 1.4s !important; } .d4 { transition-delay: 1.9s !important; } .d5 { transition-delay: 2.4s !important; }
+  a { color: var(--black); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+  a:hover { color: var(--blue); }
+  p, li { font-size: 25px; line-height: 1.42; }
+  .pad { margin-right: 104px; }
+  .kick { font-size: 25px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--blue); }
+  .stmt { font-family: 'DM Serif Text', serif; font-size: 40px; line-height: 1.15; }
+  .stmt b, .hl { font-weight: 400; color: var(--blue); }
+  .fwd { position: absolute; right: 30px; bottom: 28px; width: 84px; height: 84px; border-radius: 50%; border: 3px solid var(--black); background: var(--blue); cursor: pointer; z-index: 7; display: flex; align-items: center; justify-content: center; animation: bob 1.4s ease-in-out infinite; box-shadow: 0 6px 0 var(--black); transition: opacity .3s; }
+  .fwd:hover { background: var(--black); }
+  @keyframes bob { 0%,100% { transform: translateX(0); } 50% { transform: translateX(9px); } }
+  .back { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--black); background: var(--white); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: opacity .3s; }
+  .back:hover { background: var(--gray); }
+  .hidden { opacity: 0 !important; pointer-events: none !important; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+  .hand { position: absolute; width: 62px; height: 68px; z-index: 8; pointer-events: none; animation: tap 1.4s ease-in-out infinite; transition: opacity .3s; opacity: 0; right: 22px; bottom: 6px; }
+  .hand.on-gate { right: auto; bottom: auto; }
+  @keyframes tap { 0%,100% { transform: translate(0,0) rotate(-12deg); } 50% { transform: translate(-6px,-10px) rotate(-12deg); } }
+  /* video slides: the clip takes most of the slide */
+  .vslide { display: flex; flex-direction: column; gap: 14px; padding-bottom: 26px; }
+  .vwrap { flex: 1; min-height: 0; display: flex; justify-content: center; padding-right: 104px; }
+  .video { height: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 4px solid var(--black); border-radius: 18px; overflow: hidden; background: var(--blue-50); box-shadow: 8px 8px 0 var(--blue); }
+  .video iframe { width: 100%; height: 100%; border: 0; display: block; }
+  /* a big statement that slams in */
+  .slam { opacity: 0; transform: scale(1.14); transition: opacity .45s ease, transform .6s cubic-bezier(.3,1.4,.5,1); }
+  .slide.active .slam { opacity: 1; transform: none; }
+  /* a heading that moved inside a widget, shown as a dropped title card */
+  .title-card { align-self: flex-start; font-family: 'DM Serif Text', serif; font-size: 36px; line-height: 1.1; padding: 12px 22px; border: 3px solid var(--black); border-radius: 14px; background: var(--blue-50); box-shadow: 7px 7px 0 var(--blue); opacity: 0; transform: translateY(-70px) rotate(-3deg); transition: opacity .3s ease .15s, transform .6s cubic-bezier(.3,1.5,.5,1) .15s; }
+  .slide.active .title-card { opacity: 1; transform: rotate(-1deg); }
+  @keyframes popin { from { opacity: 0; transform: scale(0); } to { opacity: 1; transform: scale(1); } }
+  @keyframes shake { 0%,100% { transform: translate(0,0); } 25% { transform: translate(-6px,3px); } 50% { transform: translate(5px,-3px); } 75% { transform: translate(-3px,2px); } }
+
+  .col { display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
+  .sh { display: flex; align-items: center; gap: 14px; }
+  .sh .n { flex: none; min-width: 56px; height: 56px; padding: 0 8px; border-radius: 14px; border: 3px solid var(--black); background: var(--white); box-shadow: 4px 4px 0 var(--blue-200); display: flex; align-items: center; justify-content: center; font-family: 'DM Serif Text', serif; font-size: 32px; }
+  .sh h3 { font-family: 'DM Serif Text', serif; font-weight: 400; font-size: 34px; line-height: 1.1; }
+  .spacer { flex: 1; }
+  .callout { border: 3px solid var(--black); border-radius: 18px; padding: 14px 18px; background: var(--blue-50); box-shadow: 7px 7px 0 var(--blue); }
+  .vs { display: inline-flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--black); background: var(--blue); color: var(--white); font-family: 'DM Serif Text', serif; font-size: 25px; flex: none; }
+  .lab { font-size: 25px; font-weight: 700; line-height: 1.2; text-align: center; }
+  .pop-in { opacity: 0; transform: scale(.4); }
+  .slide.active .pop-in { animation: popin2 .5s cubic-bezier(.3,1.6,.5,1) forwards; }
+  @keyframes popin2 { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+
+  .help { position: relative; display: flex; gap: 12px; padding-right: 110px; }
+  .hbtn { font: inherit; font-size: 16px; font-weight: 700; padding: 9px 16px; border-radius: 999px; border: 2.5px solid var(--black); background: var(--white); cursor: pointer; }
+  .hbtn[aria-expanded="true"] { background: var(--black); color: var(--white); }
+  .pop { position: absolute; left: 0; right: 110px; bottom: calc(100% + 10px); display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 12px 16px; border-radius: 14px; font-size: 25px; line-height: 1.38; background: var(--white); opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity .25s, transform .25s; box-shadow: 0 8px 24px rgba(0,0,0,.15); z-index: 4; }
+  .pop.check { border: 3px solid var(--black); } .pop.stuck { border: 3px dashed var(--black); }
+  .pop.show { opacity: 1; transform: none; pointer-events: auto; }
+
+  .slide, .page { font-size: 25px; line-height: 1.42; }
+  .tplbtn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 999px; background: var(--white); border: 2.5px solid var(--black); color: var(--black); font-size: 16px; font-weight: 800; text-decoration: none; box-shadow: 0 3px 0 var(--blue); white-space: nowrap; }
+  .tplbtn:hover { background: var(--black); color: var(--white); }
+  .tplbtn:hover svg path, .tplbtn:hover svg line { stroke: var(--white); }
+  .s1 { display: flex; flex-direction: column; justify-content: center; gap: 16px; padding-bottom: 30px; }
+  .art { display: flex; justify-content: center; align-items: center; margin-right: 104px; }
+  .art svg { max-height: 150px; width: auto; max-width: 100%; }
+  .check { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 12px 16px; border: 3px solid var(--black); border-radius: 14px; font-size: 25px; line-height: 1.38; background: var(--blue-50); }
+  .where { align-self: flex-start; font-size: 25px; font-weight: 700; padding: 4px 14px; border-radius: 999px; border: 2.5px solid var(--black); background: var(--blue-50); color: var(--blue); }
+  .bul { display: flex; flex-direction: column; gap: 8px; margin-right: 104px; }
+  .bul li { list-style: none; position: relative; padding-left: 34px; line-height: 1.32; }
+  .bul li::before { content: ''; position: absolute; left: 6px; top: 12px; width: 13px; height: 13px; border-radius: 4px; background: var(--blue); border: 2px solid var(--black); }
+  .quote { border-left: 8px solid var(--blue); padding: 6px 0 6px 20px; margin-right: 104px; font-family: 'DM Serif Text', serif; font-size: 34px; line-height: 1.2; }
+  .attr { font-size: 25px; margin-right: 104px; }
+  .tabs3 { display: flex; flex-wrap: wrap; gap: 10px; margin-right: 104px; }
+  .tab3 { font: inherit; font-size: 25px; font-weight: 800; padding: 6px 16px; border-radius: 999px; border: 3px solid var(--black); background: var(--white); cursor: pointer; }
+  .tab3[aria-selected="true"] { background: var(--blue); color: var(--white); }
+  .pane3 { display: none; } .pane3.on { display: flex; }
+  .card3 { flex-direction: column; gap: 10px; border: 3px solid var(--black); border-radius: 18px; padding: 12px 16px; background: var(--blue-50); box-shadow: 7px 7px 0 var(--blue); margin-right: 104px; }
+  .fld b { display: block; font-size: 25px; font-weight: 800; color: var(--blue); line-height: 1.2; }
+  .fld span { line-height: 1.32; }
+  .bubble { border: 3px solid var(--black); border-radius: 18px 18px 18px 4px; padding: 12px 16px; background: var(--blue-50); font-style: italic; font-size: 25px; line-height: 1.4; margin-right: 104px; }
+  .copy[aria-pressed="true"] { background: var(--blue); color: var(--white); }
+  .copyrow { display: flex; gap: 12px; align-items: center; }
+  .tb { border-collapse: separate; border-spacing: 0; margin-right: 104px; width: calc(100% - 104px); }
+  .tb th, .tb td { border: 2.5px solid var(--black); padding: 8px 10px; font-size: 25px; line-height: 1.25; text-align: left; vertical-align: top; }
+  .tb th { background: var(--blue-50); } .tb th.new { background: var(--blue); color: var(--white); }
+  .ppl { display: flex; justify-content: center; gap: 22px; margin-right: 104px; }
+  .ppl svg { height: 150px; width: auto; }
+  .ppl .bub { opacity: 0; transform: scale(.3); transform-origin: 50% 80%; }
+  .slide.active .ppl .bub { animation: popin2 .5s cubic-bezier(.3,1.6,.5,1) forwards; }
+  .slide.active .ppl .pp:nth-child(1) .bub { animation-delay: .5s; } .slide.active .ppl .pp:nth-child(2) .bub { animation-delay: .8s; } .slide.active .ppl .pp:nth-child(3) .bub { animation-delay: 1.1s; } .slide.active .ppl .pp:nth-child(4) .bub { animation-delay: 2.4s; }
+  .ai-line { font-size: 25px; line-height: 1.38; margin-right: 104px; }
+
+  .op { display: flex; gap: 22px; padding-bottom: 30px; }
+  .op.top { flex-direction: column; justify-content: center; }
+  .op.bottom { flex-direction: column-reverse; justify-content: center; }
+  .op.left { flex-direction: row-reverse; align-items: center; }
+  .op.right { flex-direction: row; align-items: center; }
+  .op.center { flex-direction: column; justify-content: center; align-items: center; }
+  .op .txt { display: flex; flex-direction: column; gap: 16px; }
+  .op.left .txt, .op.right .txt { flex: 1; min-width: 0; }
+  .op.top .txt, .op.bottom .txt { margin-right: 104px; }
+  .op .stmt { font-size: 44px; line-height: 1.14; }
+  .op .stmt.long { font-size: 38px; }
+  .scene { position: relative; flex: none; }
+  .op.top .scene, .op.bottom .scene { align-self: center; margin-right: 104px; }
+  .hookrest { margin-right: 0; }
+  .u { position: absolute; }
+  @keyframes p_pop { from { opacity: 0; transform: scale(.2); } to { opacity: 1; transform: scale(1); } }
+  @keyframes p_up { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+  @keyframes p_fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes p_draw { to { stroke-dashoffset: 0; } }
+  @keyframes p_bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @keyframes p_stamp { 0% { opacity: 0; transform: scale(2.4) rotate(-14deg); } 60% { opacity: 1; transform: scale(.9) rotate(-6deg); } 100% { opacity: 1; transform: scale(1) rotate(-6deg); } }
+  @keyframes p_shake { 0%,100% { transform: translate(0,0) rotate(0); } 20% { transform: translate(-5px,2px) rotate(-3deg); } 40% { transform: translate(5px,-2px) rotate(3deg); } 60% { transform: translate(-4px,1px) rotate(-2deg); } 80% { transform: translate(3px,-1px) rotate(2deg); } }
+
+  .sl { padding: 66px 40px 26px; }
+  .q-col { display: flex; flex-direction: column; gap: 12px; }
+  .q-col p { line-height: 1.36; }
+  .q-pad { margin-right: 104px; }
+  .q-chip { align-self: flex-start; font-family: 'DM Serif Text', serif; font-size: 30px; line-height: 1.1; padding: 8px 18px; border: 3px solid var(--black); border-radius: 12px; background: var(--blue-50); box-shadow: 6px 6px 0 var(--blue); opacity: 0; transform: translateY(-50px) rotate(-3deg); transition: opacity .3s ease .1s, transform .55s cubic-bezier(.3,1.5,.5,1) .1s; }
+  .slide.active .q-chip { opacity: 1; transform: rotate(-1deg); }
+  .q-tag { align-self: flex-start; font-size: 25px; font-weight: 700; padding: 3px 14px; border-radius: 999px; border: 2.5px solid var(--black); background: var(--blue-50); color: var(--blue); }
+  .q-grid { display: grid; gap: 20px; align-items: center; }
+  .q-qt { border-left: 8px solid var(--blue); padding: 2px 0 2px 16px; font-family: 'DM Serif Text', serif; font-size: 32px; line-height: 1.18; }
+  .q-qt b { color: var(--blue); font-weight: 400; }
+  .q-tick { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: start; }
+  .q-tick .ic { font-size: 30px; line-height: 1.15; opacity: 0; } .slide.active .q-tick .ic { animation: p_stamp .4s ease forwards; }
+  .q-tick span:last-child { line-height: 1.3; }
+  .q-strike { position: relative; display: inline-block; }
+  .q-strike::after { content: ''; position: absolute; left: -4px; right: -4px; top: 52%; height: 5px; background: var(--black); transform: scaleX(0); transform-origin: left; }
+  .slide.active .q-strike::after { animation: q_strike .4s ease forwards; animation-delay: inherit; }
+  @keyframes q_strike { to { transform: scaleX(1); } }
+  .q-bub { border: 3px solid var(--black); border-radius: 18px 18px 18px 4px; padding: 6px 14px; background: var(--white); line-height: 1.25; }
+  .q-bub.v { background: var(--blue-50); }
+  .q-k { font-size: 25px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--blue); }
+  @keyframes q_on { to { opacity: 1; } } @keyframes q_off { to { opacity: 0; } }
+  .slide.tt { gap: 6px !important; padding-top: 62px !important; padding-bottom: 14px !important; } .tt p, .tt li { line-height: 1.3; } .tt .bul { gap: 2px; }
+  @keyframes q_pulse { 0% { box-shadow: 0 0 0 0 rgba(7,166,87,.55); } 100% { box-shadow: 0 0 0 26px rgba(7,166,87,0); } }
+
+  .v-n { display: flex; align-items: center; gap: 8px; margin-right: 0; }
+  .v-n span { flex: none; min-width: 44px; height: 44px; padding: 0 6px; border: 3px dashed var(--black); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-family: 'DM Serif Text', serif; font-size: 28px; color: #777; }
+  .v-n span.on { border-style: solid; background: var(--blue); color: var(--white); box-shadow: 4px 4px 0 var(--blue-200); }
+  .v-n b { min-width: 0; flex: 1 1 0; margin-left: 8px; font-family: 'DM Serif Text', serif; font-weight: 400; font-size: 27px; line-height: 1.1; }
+  .slide.tp { padding-top: 70px !important; }
+  .slide.col { gap: 12px; }
+  .ins { margin-right: 104px; font-size: 25px; line-height: 1.3; border-left: 6px solid var(--blue-200); padding-left: 12px; }
+  .ex { border-left: 8px solid var(--blue); padding: 2px 0 2px 16px; line-height: 1.24; font-style: italic; }
+  .tabs5 .card3 { padding: 6px 12px; }
+  .sh { flex-wrap: wrap; row-gap: 6px; } .sh .where { margin-left: 4px; }
+  .tt .sh .n { min-width: 46px; height: 46px; font-size: 27px; } .tt .sh h3 { font-size: 29px; }
+  .copybig { align-self: flex-start; display: inline-flex; gap: 10px; align-items: center; padding: 12px 22px; border: 3px solid var(--black); border-radius: 999px; background: var(--blue); color: var(--white); font-weight: 800; text-decoration: none; box-shadow: 0 5px 0 var(--black); }
+  .copybig:hover { background: var(--black); color: var(--white); }
+  .r-ol { display: flex; flex-wrap: wrap; gap: 6px; margin-right: 0; }
+  .r-ol span { border: 3px solid var(--black); border-radius: 10px; padding: 2px 12px; background: var(--white); font-weight: 600; opacity: 0; }
+  .slide.active .r-ol span { animation: p_pop .35s cubic-bezier(.3,1.6,.5,1) forwards; }
+
+  .b1o { padding: 0; }
+  .b1o .stg { position: absolute; inset: 60px 0 0 0; padding: 8px 40px 20px; display: grid; grid-template-columns: 340px 1fr; gap: 28px; align-items: center; }
+  .b1-st { width: 340px; height: auto; max-height: 470px; overflow: visible; }
+  .b1-st .c1 { opacity: 0; } .slide.active .b1-st .c1 { animation: b1_c1 2.1s ease forwards; } @keyframes b1_c1 { 0% { opacity: 0; } 15%, 70% { opacity: .3; } 100% { opacity: 0; } }
+  .b1-st .c2 { opacity: 0; } .slide.active .b1-st .c2 { animation: b1_c2 .6s ease 1.9s forwards; } @keyframes b1_c2 { to { opacity: .25; } }
+  .b1-st .star { transform: translate(170px, 82px); }
+  .slide.active .b1-st .star { animation: b1_star 1.1s cubic-bezier(.5,-.3,.5,1) 1.4s forwards, b1_bob 1s ease-in-out 0s 1; }
+  @keyframes b1_bob { 50% { transform: translate(170px, 74px); } }
+  @keyframes b1_star { 0% { transform: translate(170px, 82px) scale(1); } 45% { transform: translate(240px, 40px) scale(1.4) rotate(140deg); } 100% { transform: translate(170px, 292px) scale(2.1) rotate(360deg); } }
+  .b1-st .st { transition: fill .3s; } .slide.active .b1-st .st { animation: b1_seat .4s ease forwards; } @keyframes b1_seat { to { fill: #B5F7C9; } }
+  .slide.active .b1-st .pres { animation: b1_dim .6s ease 1.9s forwards; } @keyframes b1_dim { to { opacity: .5; } }
+  .b1o .q { font-family: 'DM Serif Text', serif; font-size: 52px; line-height: 1.08; opacity: 0; transform: scale(1.2); }
+  .b1o.active .q { animation: b1_q .6s cubic-bezier(.3,1.4,.5,1) 2.7s forwards; } @keyframes b1_q { to { opacity: 1; transform: none; } }
+  .b1o .q b { font-weight: 400; color: var(--blue); }
+  .b1o .at { font-size: 25px; margin-top: 14px; opacity: 0; } .b1o.active .at { animation: p_fade .5s ease 3.4s forwards; }
+  .b1-ted { display: grid; grid-template-columns: 1fr 260px; gap: 24px; align-items: center; margin-right: 104px; }
+  .b1-scr { position: relative; border: 4px solid var(--black); border-radius: 14px; background: var(--white); padding: 12px; box-shadow: 6px 6px 0 var(--blue-200); }
+  .b1-scr svg { width: 100%; height: auto; display: block; }
+  .b1-scr .ln { stroke-dasharray: 500; stroke-dashoffset: 500; } .slide.active .b1-scr .ln { animation: p_draw 1.2s ease .8s forwards; }
+  .b1-scr .pl { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0); width: 70px; height: 70px; border-radius: 50%; background: var(--blue); border: 4px solid var(--black); display: flex; align-items: center; justify-content: center; }
+  .slide.active .b1-scr .pl { animation: b1_pl .45s cubic-bezier(.3,1.6,.5,1) 2.1s forwards; } @keyframes b1_pl { to { transform: translate(-50%, -50%) scale(1); } }
+  .b1-scr .bar { height: 20px; border: 3px solid var(--black); border-radius: 999px; margin-top: 10px; overflow: hidden; } .b1-scr .bar i { display: block; height: 100%; width: 0; background: #18DD4C; }
+  .slide.active .b1-scr .bar i { animation: b1_bar 1.6s ease 2.5s forwards; } @keyframes b1_bar { to { width: 100%; } }
+  .b1-decks { position: relative; height: 150px; margin-right: 104px; }
+  .b1-decks i { position: absolute; bottom: 0; width: 70px; height: 48px; border: 3px solid var(--black); border-radius: 6px; background: var(--white); opacity: 0; }
+  .slide.active .b1-decks i { animation: b1_dk .35s cubic-bezier(.3,1.5,.5,1) forwards; } @keyframes b1_dk { from { opacity: 0; transform: translateY(-80px); } to { opacity: 1; transform: none; } }
+  .b1-cl { display: flex; flex-wrap: wrap; gap: 10px; margin-right: 104px; }
+  .b1-cl span { font-weight: 800; padding: 2px 16px; border: 3px solid var(--black); border-radius: 999px; background: var(--white); box-shadow: 3px 3px 0 var(--blue-200); opacity: 0; }
+  .slide.active .b1-cl span { animation: p_pop .4s cubic-bezier(.3,1.6,.5,1) forwards; }
+  .b1-mv { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: center; margin-right: 104px; }
+  .b1-mv .scr { position: relative; height: 150px; }
+  .b1-mv .scr div { position: absolute; left: 50%; top: 50%; width: 150px; height: 100px; transform: translate(-50%, -50%); border: 4px solid var(--black); border-radius: 8px; background: var(--white); }
+  .b1-mv .scr div::after { content: ''; position: absolute; left: 14px; right: 14px; top: 18px; height: 50px; background: linear-gradient(transparent 0 30%, #E4E4E4 30% 40%, transparent 40% 60%, #E4E4E4 60% 70%, transparent 70%); }
+  .slide.active .b1-mv .scr div { animation: b1_cine 1s cubic-bezier(.3,1.2,.4,1) 1s forwards; }
+  @keyframes b1_cine { to { width: 240px; height: 130px; border-width: 6px; box-shadow: 0 0 0 10px #000; } }
+  .b1-mv .os { position: absolute; right: 0; bottom: -6px; font-size: 44px; opacity: 0; } .slide.active .b1-mv .os { animation: p_stamp .4s ease 2s forwards; }
+  .b1-gd { display: grid; grid-template-columns: 1fr 220px; gap: 22px; align-items: center; margin-right: 104px; }
+  .b1-gd.b { grid-template-columns: 1fr 260px; }
+  .b1-spot svg { width: 100%; height: auto; max-height: 190px; } .b1-spot .ey { opacity: 0; } .slide.active .b1-spot .ey { animation: p_pop .4s ease forwards; }
+  .b1-path { position: relative; height: 170px; }
+  .b1-path svg { width: 100%; height: 100%; overflow: visible; }
+  .b1-path .rd { stroke-dasharray: 8 10; }
+  .b1-path .gp { transform: translate(10px, 110px); } .slide.active .b1-path .gp { animation: b1_walk 2.6s ease-in-out 1.2s forwards; }
+  .b1-path .crowd { transform: translate(-30px, 116px); } .slide.active .b1-path .crowd { animation: b1_walk2 2.6s ease-in-out 1.4s forwards; }
+  @keyframes b1_walk { to { transform: translate(170px, 34px); } } @keyframes b1_walk2 { to { transform: translate(126px, 44px); } }
+  .b1-path .fl { opacity: 0; } .slide.active .b1-path .fl { animation: p_pop .4s ease 3.6s forwards; }
+  .b1-bm { align-self: flex-start; display: inline-flex; gap: 10px; align-items: center; padding: 6px 18px; border: 3px solid var(--black); border-radius: 999px; background: var(--white); font-weight: 800; text-decoration: none; box-shadow: 0 4px 0 var(--blue); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01s !important; animation-delay: 0s !important; transition-duration: .01s !important; transition-delay: 0s !important; }
+  }
+</style>
+</head>
+<body>
+<div class="canvas" id="canvas">
+
+  <div class="topbar">
+    <div class="topleft">
+      <button class="back hidden" id="back" type="button" aria-label="Previous slide">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+    </div>
+    <div class="topright">
+      <button class="restart" id="restart" type="button">↺ Start over</button>
+    </div>
+  </div>
+<section class="slide b1o active" data-hand="4600"><div class="stg"><svg class="b1-st" viewBox="0 0 340 360" aria-hidden="true"><polygon class="cone c1" points="170,0 128,190 212,190" fill="#18DD4C" opacity=".28"/><polygon class="cone c2" points="170,0 20,340 320,340" fill="#18DD4C" opacity=".22"/><rect x="20" y="196" width="300" height="14" fill="#E4E4E4" stroke="#000" stroke-width="3"/><g class="pres"><circle cx="170" cy="118" r="18" fill="#FFF" stroke="#000" stroke-width="4"/><path d="M140 186 q0-40 30-40 q30 0 30 40 z" fill="#FFF" stroke="#000" stroke-width="4"/><path d="M146 160 h48 l-6 36 h-36 z" fill="#E4E4E4" stroke="#000" stroke-width="4" stroke-linejoin="round"/></g><g class="seats" fill="#FFF" stroke="#000" stroke-width="3"><circle class="st" cx="40" cy="258" r="13" style="animation-delay:2.30s"/><circle class="st" cx="92" cy="258" r="13" style="animation-delay:2.36s"/><circle class="st" cx="144" cy="258" r="13" style="animation-delay:2.42s"/><circle class="st" cx="196" cy="258" r="13" style="animation-delay:2.48s"/><circle class="st" cx="248" cy="258" r="13" style="animation-delay:2.54s"/><circle class="st" cx="300" cy="258" r="13" style="animation-delay:2.60s"/><circle class="st" cx="66" cy="292" r="13" style="animation-delay:2.36s"/><circle class="st" cx="118" cy="292" r="13" style="animation-delay:2.42s"/><circle class="st" cx="170" cy="292" r="13" style="animation-delay:2.48s"/><circle class="st" cx="222" cy="292" r="13" style="animation-delay:2.54s"/><circle class="st" cx="274" cy="292" r="13" style="animation-delay:2.60s"/><circle class="st" cx="326" cy="292" r="13" style="animation-delay:2.66s"/><circle class="st" cx="40" cy="326" r="13" style="animation-delay:2.42s"/><circle class="st" cx="92" cy="326" r="13" style="animation-delay:2.48s"/><circle class="st" cx="144" cy="326" r="13" style="animation-delay:2.54s"/><circle class="st" cx="196" cy="326" r="13" style="animation-delay:2.60s"/><circle class="st" cx="248" cy="326" r="13" style="animation-delay:2.66s"/><circle class="st" cx="300" cy="326" r="13" style="animation-delay:2.72s"/></g><g class="star" fill="#18DD4C" stroke="#000" stroke-width="3" stroke-linejoin="round"><path d="M0 -22 L6 -7 L22 -7 L9 3 L14 19 L0 9 L-14 19 L-9 3 L-22 -7 L-6 -7 Z"/></g></svg><div><p class="q"><i><b>"Your audience is the hero."</b></i></p><p class="at">— Nancy Duarte, CEO of Duarte, Inc.</p></div></div></section><section class="slide sl q-col" data-hand="4200"><div class="b1-ted"><p class="auto">The woman at the desk was <a href="https://www.duarte.com/why-duarte/our-story/" target="_blank" rel="noopener">Nancy Duarte</a>. She later shared what she found in a TEDx talk called <a href="https://www.ted.com/talks/nancy_duarte_the_secret_structure_of_great_talks" target="_blank" rel="noopener"><i>The Secret Structure of Great Talks</i></a>, which has been watched millions of times.</p><div class="b1-scr" aria-hidden="true"><svg viewBox="0 0 300 150"><rect x="165" y="66" width="50" height="18" fill="#18DD4C" stroke="#000" stroke-width="2"/><path class="ln" d="M10 112 C 40 108, 60 100, 90 92 S 140 84, 165 82 L 215 80 C 235 78, 255 70, 290 62" fill="none" stroke="#000" stroke-width="5" stroke-linecap="round"/></svg><span class="pl"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M7 4 L20 12 L7 20 Z" fill="#FFF"/></svg></span><div class="bar"><i></i></div></div></div></section><section class="slide sl q-col" data-hand="4400"><p class="auto q-pad">Her company, <a href="https://www.duarte.com/" target="_blank" rel="noopener">Duarte, Inc.</a>, has helped build <b>hundreds of thousands</b> of presentations for clients like <a href="https://www.apple.com/" target="_blank" rel="noopener">Apple</a> (a client since the company's earliest days), TED, Google, and the World Bank.</p><div class="b1-decks" aria-hidden="true"><i style="left:0px;bottom:0px;animation-delay:0.90s"></i><i style="left:64px;bottom:0px;animation-delay:0.97s"></i><i style="left:128px;bottom:0px;animation-delay:1.04s"></i><i style="left:192px;bottom:0px;animation-delay:1.11s"></i><i style="left:256px;bottom:0px;animation-delay:1.18s"></i><i style="left:320px;bottom:0px;animation-delay:1.25s"></i><i style="left:384px;bottom:0px;animation-delay:1.32s"></i><i style="left:448px;bottom:0px;animation-delay:1.39s"></i><i style="left:512px;bottom:0px;animation-delay:1.46s"></i><i style="left:0px;bottom:44px;animation-delay:1.53s"></i><i style="left:64px;bottom:44px;animation-delay:1.60s"></i><i style="left:128px;bottom:44px;animation-delay:1.67s"></i><i style="left:192px;bottom:44px;animation-delay:1.74s"></i><i style="left:256px;bottom:44px;animation-delay:1.81s"></i><i style="left:320px;bottom:44px;animation-delay:1.88s"></i><i style="left:384px;bottom:44px;animation-delay:1.95s"></i><i style="left:448px;bottom:44px;animation-delay:2.02s"></i><i style="left:512px;bottom:44px;animation-delay:2.09s"></i><i style="left:0px;bottom:88px;animation-delay:2.16s"></i><i style="left:64px;bottom:88px;animation-delay:2.23s"></i><i style="left:128px;bottom:88px;animation-delay:2.30s"></i><i style="left:192px;bottom:88px;animation-delay:2.37s"></i><i style="left:256px;bottom:88px;animation-delay:2.44s"></i><i style="left:320px;bottom:88px;animation-delay:2.51s"></i><i style="left:384px;bottom:88px;animation-delay:2.58s"></i><i style="left:448px;bottom:88px;animation-delay:2.65s"></i><i style="left:512px;bottom:88px;animation-delay:2.72s"></i></div><div class="b1-cl" aria-hidden="true"><span style="animation-delay:3.00s">Apple</span><span style="animation-delay:3.25s">TED</span><span style="animation-delay:3.50s">Google</span><span style="animation-delay:3.75s">World Bank</span></div></section><section class="slide sl q-col" data-hand="4000"><p class="auto q-pad">Her team also helped shape Al Gore's climate slideshow, the one that became the Oscar-winning documentary <a href="https://en.wikipedia.org/wiki/An_Inconvenient_Truth" target="_blank" rel="noopener"><i>An Inconvenient Truth</i></a>. When Nancy first heard it would be made into a movie, her reaction was:</p><div class="b1-mv"><div class="scr" aria-hidden="true"><div></div><span class="os">🏆</span></div><p class="q-qt auto" style="transition-delay:2.4s"><i>"Who's going to go see a movie about a slideshow anyway?"</i></p></div></section><section class="slide sl q-col" data-hand="3400"><p class="auto q-pad">This project draws on her conversation in the podcast episode <a href="https://www.lennysnewsletter.com/p/storytelling-with-nancy-duarte-how" target="_blank" rel="noopener"><b>Storytelling with Nancy Duarte: How to craft compelling presentations and tell a story that sticks</b></a>.</p><a class="b1-bm auto d1" href="https://youtu.be/-kHkWgjGD7U" target="_blank" rel="noopener">▶ Watch on YouTube</a><div class="b1-gd"><p class="auto d2">Her big idea flips how most people think about presenting. You might assume the presenter is the hero: you're on stage, you're talking, everyone's looking at you.</p><div class="b1-spot" aria-hidden="true"><svg viewBox="0 0 220 180"><polygon class="cn" points="110,0 80,120 140,120" fill="#18DD4C" opacity=".3"/><circle cx="110" cy="70" r="14" fill="#FFF" stroke="#000" stroke-width="4"/><path d="M86 124 q0-32 24-32 q24 0 24 32 z" fill="#FFF" stroke="#000" stroke-width="4"/><g class="ey" style="animation-delay:1.40s"><circle cx="20" cy="160" r="11" fill="#FFF" stroke="#000" stroke-width="3"/><circle cx="23.0" cy="156" r="3" fill="#000"/></g><g class="ey" style="animation-delay:1.55s"><circle cx="65" cy="160" r="11" fill="#FFF" stroke="#000" stroke-width="3"/><circle cx="66.5" cy="156" r="3" fill="#000"/></g><g class="ey" style="animation-delay:1.70s"><circle cx="155" cy="160" r="11" fill="#FFF" stroke="#000" stroke-width="3"/><circle cx="153.5" cy="156" r="3" fill="#000"/></g><g class="ey" style="animation-delay:1.85s"><circle cx="200" cy="160" r="11" fill="#FFF" stroke="#000" stroke-width="3"/><circle cx="197.0" cy="156" r="3" fill="#000"/></g></svg></div></div></section><section class="slide sl q-col" data-hand="4400"><div class="b1-gd b"><p class="stmt auto" style="font-size:34px">Nancy says <b>no</b>. The audience decides whether your idea lives or dies, so <i>they're</i> the hero. Your job is to be the guide who helps them get somewhere they couldn't get on their own.</p><div class="b1-path"><svg viewBox="0 0 240 150" aria-hidden="true"><path class="rd" d="M10 130 C 80 130, 120 100, 220 70" fill="none" stroke="#000" stroke-width="4"/><g class="fl"><path d="M222 70 V20" stroke="#000" stroke-width="4"/><path d="M222 22 L250 30 L222 40 Z" fill="#18DD4C" stroke="#000" stroke-width="3"/></g><g class="crowd"><circle cx="0" cy="0" r="9" fill="#B5F7C9" stroke="#000" stroke-width="3"/><circle cx="-18" cy="8" r="9" fill="#B5F7C9" stroke="#000" stroke-width="3"/><circle cx="-6" cy="18" r="9" fill="#B5F7C9" stroke="#000" stroke-width="3"/><circle cx="-26" cy="-8" r="9" fill="#B5F7C9" stroke="#000" stroke-width="3"/></g><g class="gp"><circle cx="0" cy="-20" r="10" fill="#FFF" stroke="#000" stroke-width="3"/><path d="M-12 8 q0-18 12-18 q12 0 12 18 z" fill="#FFF" stroke="#000" stroke-width="3"/><circle cx="16" cy="-6" r="7" fill="#18DD4C" stroke="#000" stroke-width="3"/></g></svg></div></div></section>
+  <section class="slide vslide">
+    <p class="auto">And her method isn't only for big stages. Here's how she uses it at home:</p>
+    <div class="vwrap auto d1"><div class="video"><iframe data-src="https://www.youtube.com/embed/-kHkWgjGD7U?start=0&amp;end=29" title="Nancy Duarte at home" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div></div>
+  </section>
+
+  <!-- forward arrow -->
+  <button class="fwd" id="fwd" type="button" aria-label="Next slide">
+    <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12 L19 12 M13 6 L19 12 L13 18" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </button>
+
+  <!-- pointing hand cue -->
+  <svg class="hand" id="hand" viewBox="0 0 58 64" aria-hidden="true"><path d="M22 6 c0-3.5 6-3.5 6 0 v22 l2-1 c0-3.5 6-3.5 6 0 v2 c0-3.5 6-3.5 6 0 v3 c0-3.5 6-3.5 6 0 v12 c0 10-6 16-15 16 h-5 c-6 0-9-3-12-8 l-8-13 c-2-3 2-6 5-3 l6 6 z" fill="#FFFFFF" stroke="#000" stroke-width="3" stroke-linejoin="round"/><line x1="28" y1="30" x2="28" y2="38" stroke="#000" stroke-width="2"/><line x1="36" y1="31" x2="36" y2="38" stroke="#000" stroke-width="2"/><line x1="44" y1="33" x2="44" y2="39" stroke="#000" stroke-width="2"/></svg>
+</div>
+
+<script>
+  document.querySelectorAll('.tabset').forEach(ts => {
+    const tabs = [...ts.querySelectorAll('.tab3')], panes = [...ts.querySelectorAll('.pane3')];
+    tabs.forEach((t, i) => t.addEventListener('click', () => { tabs.forEach((x, k) => x.setAttribute('aria-selected', k === i ? 'true' : 'false')); panes.forEach((p, k) => p.classList.toggle('on', k === i)); }));
+  });
+  document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => {
+    const t = document.getElementById(b.dataset.copy).textContent.trim().replace(/^"|"$/g, '');
+    const done = () => { b.setAttribute('aria-pressed', 'true'); b.textContent = '✓ Copied'; setTimeout(() => { b.setAttribute('aria-pressed', 'false'); b.textContent = '⧉ Copy prompt'; }, 1800); };
+    const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); done(); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(done, fallback); else fallback();
+  }));
+
+  window.W = Object.assign(window.W || {}, { onSlide: () => closePops() });
+  function closePops() {
+    document.querySelectorAll('.hbtn[data-pop]').forEach(b => { b.setAttribute('aria-expanded', 'false'); document.getElementById(b.dataset.pop).classList.remove('show'); });
+  }
+  document.querySelectorAll('.hbtn[data-pop]').forEach(b => b.addEventListener('click', () => {
+    const open = b.getAttribute('aria-expanded') === 'true';
+    closePops();
+    if (!open) { b.setAttribute('aria-expanded', 'true'); document.getElementById(b.dataset.pop).classList.add('show'); }
+  }));
+
+  (function () {
+    const prev = (window.W || {}).onSlide;
+    function run(s) {
+      s.querySelectorAll('[data-count]').forEach(el => {
+        const to = +el.dataset.count, dec = +(el.dataset.dec || 0), dl = +(el.dataset.delay || 0), dur = +(el.dataset.dur || 1400), pre = el.dataset.pre || '';
+        const fmt = v => pre + (dec ? v.toFixed(dec) : Math.round(v).toLocaleString('en-US'));
+        el.textContent = fmt(0); const t0 = performance.now() + dl;
+        (function tick(now) { const k = Math.min(1, Math.max(0, (now - t0) / dur)); el.textContent = fmt(to * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(tick); })(t0);
+        clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = fmt(to); }, dl + dur + 80);
+      });
+    }
+    window.W = Object.assign(window.W || {}, { onSlide: (i, s) => { if (prev) prev(i, s); run(s); } });
+  })();
+
+  // Fill the whole embed: scale so the canvas is at least 800x600, then stretch it to the embed's shape
+  const canvas = document.getElementById('canvas');
+  function fit() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const scale = Math.min(w / 800, h / 600);
+    canvas.style.width = (w / scale) + 'px';
+    canvas.style.height = (h / scale) + 'px';
+    canvas.style.transform = `scale(${scale})`;
+    placeHand();
+  }
+  const W = window.W || {};
+  const slides = [...document.querySelectorAll('.slide')];
+  document.getElementById('dots').innerHTML = slides.map(() => '<span class="dot"></span>').join('');
+  const dots = [...document.querySelectorAll('.dot')];
+  const fwd = document.getElementById('fwd'), back = document.getElementById('back'), hand = document.getElementById('hand');
+  let current = 0, handTimer;
+
+  const gateOf = s => s.dataset.gate ? s.querySelector(s.dataset.gate) : null;
+  const locked = s => !!s.dataset.gate && !s.classList.contains('opened');
+  // until a gate is tapped the hand points at it; otherwise it points at the forward arrow
+  function placeHand() {
+    const s = slides[current], g = locked(s) ? gateOf(s) : null;
+    hand.classList.toggle('on-gate', !!g);
+    if (g) {
+      const c = canvas.getBoundingClientRect(), r = g.getBoundingClientRect(), k = c.width / canvas.offsetWidth;
+      hand.style.left = ((r.left + r.width * 0.65 - c.left) / k) + 'px';
+      hand.style.top = ((r.top + r.height * 0.55 - c.top) / k) + 'px';
+    } else { hand.style.left = ''; hand.style.top = ''; }
+  }
+  function showFwd(delay) {
+    const s = slides[current];
+    fwd.classList.toggle('hidden', current === slides.length - 1 || locked(s));
+    hand.style.opacity = 0;
+    clearTimeout(handTimer);
+    if (current < slides.length - 1 || locked(s)) handTimer = setTimeout(() => { placeHand(); hand.style.opacity = 1; }, delay != null ? delay : +(s.dataset.hand || 2600));
+  }
+  function go(to) {
+    slides.forEach((s, i) => s.classList.toggle('active', i === to));
+    current = to;
+    dots.forEach((d, i) => d.className = 'dot' + (i < current ? ' done' : i === current ? ' now' : ''));
+    back.classList.toggle('hidden', current === 0);
+    // load a clip only on its slide, and unload it when leaving so it stops playing
+    document.querySelectorAll('iframe[data-src]').forEach(f => {
+      const on = f.closest('.slide') === slides[current];
+      if (on && !f.getAttribute('src')) f.src = f.dataset.src; else if (!on && f.getAttribute('src')) f.removeAttribute('src');
+    });
+    if (W.onSlide) W.onSlide(current, slides[current]);
+    showFwd();
+  }
+  slides.forEach(s => {
+    const g = gateOf(s); if (!g) return;
+    g.addEventListener('click', () => {
+      if (s.classList.contains('opened')) return;
+      s.classList.add('opened');
+      if (W.onOpen) W.onOpen(s);
+      showFwd(+(s.dataset.after || 1600));
+    });
+  });
+  fwd.addEventListener('click', () => { if (current < slides.length - 1) go(current + 1); });
+  back.addEventListener('click', () => { if (current > 0) go(current - 1); });
+  document.getElementById('restart').addEventListener('click', () => { slides.forEach(s => s.classList.remove('opened')); if (W.onRestart) W.onRestart(); go(0); });
+  window.addEventListener('resize', fit);
+  // preview helper: #N opens slide N; add "open" (e.g. #4open) to show a gated slide already opened
+  const start = parseInt(location.hash.slice(1), 10);
+  const target = start >= 1 && start <= slides.length ? start - 1 : 0;
+  if (location.hash.includes('open')) { slides[target].classList.add('opened'); if (W.onOpen) W.onOpen(slides[target]); }
+  go(target);
+  fit();
+</script>
+</body>
+</html>
